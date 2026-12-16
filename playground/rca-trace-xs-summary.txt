@@ -1,0 +1,6 @@
+xs pooled rca-trace       hop1   local AC@1 0.00 AC@3 0.60 Avg@5 0.56 | paper AC@1 0.00 AC@3 0.60 Avg@5 0.54 (10 cases)
+xs pooled rca-trace       hop0   local AC@1 0.00 AC@3 0.50 Avg@5 0.46 | paper AC@1 0.00 AC@3 0.50 Avg@5 0.46 (10 cases)
+xs pooled rca-trace       source local AC@1 0.20 AC@3 0.60 Avg@5 0.58 | paper AC@1 0.20 AC@3 0.60 Avg@5 0.58 (10 cases)
+xs pooled rca-trace-core  hop1   local AC@1 0.10 AC@3 0.60 Avg@5 0.56 | paper AC@1 0.10 AC@3 0.60 Avg@5 0.56 (10 cases)
+xs pooled rca-trace-core  hop0   local AC@1 0.10 AC@3 0.60 Avg@5 0.54 | paper AC@1 0.10 AC@3 0.60 Avg@5 0.54 (10 cases)
+xs pooled rca-trace-core  source local AC@1 0.30 AC@3 0.60 Avg@5 0.66 | paper AC@1 0.30 AC@3 0.60 Avg@5 0.64 (10 cases)

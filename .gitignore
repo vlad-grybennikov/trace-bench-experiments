@@ -1,0 +1,10 @@
+# everything is ignored except our own notes and code
+/*
+!/.gitignore
+!/README.md
+!/summary.md
+!/call-graph-decay-proposal.md
+!/playground/
+!/prototype/
+__pycache__/
+*.log
