@@ -42,7 +42,15 @@ The twin is the same corpus with the simulator's hidden state written out as ext
 
 ### Root-cause ranking
 
-Ten xs fault cases (five crash, five degrade). One case moving one rank changes Avg@5 by 0.02.
+Each ranker returns, for every fault case, a list of services ordered from most to least suspected. The scores measure how high the truly faulty service sits in that list:
+
+- **AC@1** (accuracy at 1): the share of cases where the faulty service is ranked first.
+- **AC@3**: the share of cases where it is among the first three.
+- **Avg@5**: the mean of AC@1, AC@2, AC@3, AC@4 and AC@5. One number that rewards putting the fault near the top, not only exactly first.
+
+All three run from 0 to 1, higher is better. A case where the faulty service is missing from the list counts as a miss at every position. These are the benchmark's own definitions (`tracebench/score_rca.py`).
+
+Ten xs fault cases (five crash, five degrade). One case moving one rank changes Avg@5 by 0.02. Blank cells are values I did not record for that ranker.
 
 | Ranker | AC@1 | AC@3 | Avg@5 |
 |---|---|---|---|
@@ -161,6 +169,29 @@ Two findings carry over from the paper and hold for the new methods:
 **Question.** When a deployment changes the call graph, how much of what was known before is still true, and does the size of the call-graph change predict that?
 
 **Setup** (`prototype/decay_toy.py`, results in `prototype/results.csv`): 58 operations in 4 layers, binary outcomes, one hidden state per service. A "deployment" changes a fraction of call edges (remove, retarget, re-weight, flip criticality) and adds some. 20 seeds, 7 change levels. "Learned graph" means algorithm A trained on 20,000 pre-deployment requests.
+
+**Terms.**
+
+- **Deployment**: one release that changes which operations call which. The system before it is "old", after it "new".
+- **Call edge**: "operation A calls operation B". The set of all call edges is the call graph.
+- **Call edges changed**: the share of the old system's call edges the deployment touched. Each touched edge gets one of four random changes: the call is removed, pointed at a different callee, given a new call probability, or has its criticality flipped (whether a callee failure makes the caller fail; this last one leaves the call graph unchanged). One new call is also added for every four edges touched.
+- **Truth**: the set of real cause-effect pairs (a callee's failure causing its caller's failure), known exactly because we wrote the simulator. Each system has its own truth.
+- **Learned graph**: the output of algorithm A: start from the call graph and drop a pair when the traces show the callee's failure does not move the caller's failure rate by at least 0.05.
+- **Trace**: one simulated request with the outcome of every operation it touched.
+- **Diff**: the list of call edges added and removed by the deployment. It is known at deploy time, before any new trace exists.
+- **F1**: one score from 0 to 1 combining precision (how many returned pairs are true) and recall (how many true pairs were returned).
+
+**What each column is.** Every column is a different answer to "what causes what in the new system?", scored against the new system's truth. Values are means over 20 random systems.
+
+| Column | What was done | New traces used |
+|---|---|---|
+| Old learned graph | Learn a graph from 20,000 requests of the old system and keep using it unchanged after the deployment. This is stale knowledge. | 0 |
+| Old graph patched with the diff | Take the old learned graph, delete pairs whose call was removed, and add every new call as a pair. Old decisions on surviving calls are kept. | 0 |
+| New call graph, no traces | Ignore everything learned and return the new call graph as it is. This is the paper's reference method on the new system. | 0 |
+| New graph + 3,000 traces | Throw the old knowledge away and run algorithm A from scratch on 3,000 requests of the new system. | 3,000 |
+| New graph + 10,000 traces | The same with 10,000 requests. | 10,000 |
+
+**How to read a row.** At 20% changed: stale knowledge scores 0.781, below the bare new call graph (0.805), so it is now worse than knowing nothing but the call graph. Patching it lifts it to 0.855, which is about what a fresh learner reaches after 3,000 new requests (0.850) and a little under what it reaches after 10,000 (0.868). The 0% row is the no-change control: old and patched are identical (0.884), and the fresh learners sit slightly below only because they saw fewer requests than the 20,000 the old graph was learned from.
 
 Directed F1 against the truth after the deployment:
 
