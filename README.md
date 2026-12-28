@@ -158,6 +158,8 @@ runs TRACE's own root-cause rule (arms `rca/trace` and `rca/trace-core`, reading
 
 The two 0.02 differences are one case moving by one rank, from the backbone's slightly different weights.
 
+`python oracle_gate.py xs` (in `playground/`, about 40 minutes per seed) runs the oracle-gate test for a mixture of experts: one expert per true hidden regime, read from the twin corpus, against the ungated control. Result on xs: no gain worth having (largest +0.017 F1); see `call-graph-decay-proposal.md`.
+
 ## Larger corpora in one command
 
 ```bash

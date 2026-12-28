@@ -94,6 +94,29 @@ What this says:
 
 It lands between THP and LMT at the request grain and slightly above LMT at the session grain, and well below the bare call graph. On three of five seeds at the request grain validation picks a threshold that keeps every call pair in both directions (precision 0.36 to 0.40, recall 1.0): the model's topology is undirected, and its learned weights do not separate the true direction well enough to beat keeping both. So most of its score comes from the prior, not from what it learns. Several settings are mine because the paper does not state them (see the header of `pmcd.py`), so this is a reading of the method and not a replication.
 
+**Oracle-gate test for a mixture of experts (2026-12-28).** Idea under test: fit one graph per hidden regime instead of one graph for all traces, so that dependencies active only in some regimes are not averaged away. Before learning a gate, `playground/oracle_gate.py` gives the gate the simulator's true hidden state (pool and endpoint health at each trace's start, read from the twin corpus of the same seed), fits one expert per regime with methods we already have, joins the experts and scores against the ordinary latent truth. Five xs seeds, precision / recall / F1; per-seed rows in `playground/oracle-gate-xs.csv`.
+
+| Expert | Gate | Request | Session |
+|---|---|---|---|
+| Frequency | none (control) | 0.376 / 0.364 / 0.368 | 0.395 / 0.408 / 0.399 |
+| | destination state | 0.341 / 0.356 / 0.343 | 0.348 / 0.402 / 0.369 |
+| | source state | 0.331 / 0.360 / 0.342 | 0.397 / 0.361 / 0.377 |
+| | trace condition | 0.391 / 0.363 / 0.374 | 0.452 / 0.360 / 0.397 |
+| Co-occurrence lift (D) | none (control) | 0.283 / 0.325 / 0.297 | 0.220 / 0.240 / 0.227 |
+| | destination state | 0.289 / 0.336 / 0.302 | 0.248 / 0.253 / 0.244 |
+| | source state | 0.255 / 0.358 / 0.294 | 0.206 / 0.248 / 0.223 |
+| | trace condition | 0.268 / 0.373 / 0.307 | 0.244 / 0.234 / 0.238 |
+| Pruned call graph (A), regime-weighted mean | none (control) | 0.725 / 0.954 / 0.823 | 0.699 / 0.596 / 0.643 |
+| | destination state | 0.716 / 0.987 / 0.829 | 0.710 / 0.589 / 0.644 |
+| n-gram TRACE (C), one model per regime | none (control) | 0.350 / 0.346 / 0.344 | 0.381 / 0.340 / 0.358 |
+| | trace condition | 0.367 / 0.331 / 0.342 | 0.368 / 0.349 / 0.356 |
+
+Gates: *destination / source state* = (pool of that operation's service, health of its endpoint), up to nine regimes per pair; *trace condition* = worst condition among the operations in the trace (nominal, tight or degraded, exhausted or failed), three regimes. Experts are joined by the maximum over regimes with at least 20 supporting traces; for A also by the regime-weighted mean, which is the effect adjusted for the gated state.
+
+Reading: **the oracle gate does not help.** The largest gain is +0.017 F1 (lift at the session grain, destination gate, better on five of five seeds); every other gain is at most 0.010, and several gates lose. The n-gram TRACE with one model per regime is level with one model (0.342 against 0.344, 0.356 against 0.358). Stratifying A by the true state lifts it by 0.006 at the request grain, from one seed. A learned gate can only do worse than the true state, so a mixture of experts in this form is not worth building for this benchmark's summary graph. Likely reasons: the scored truth is one graph thresholded on average strength, so regime-only edges are not in it; splitting the data three to nine ways costs more in noise than it returns; and the experts themselves (adjacency, lift) are limited by something other than averaging over regimes.
+
+Limits: xs only. The state is read once, at the start of a trace or session, though it can change during a session. The gate uses pool and health only (not cache, load, network or auth state). The frequency control here counts on train plus the split read, so it is higher than the paper-protocol baseline in the table above (0.368 against 0.339). This tests discrete regimes joined by a maximum; it says nothing about a gate inside a learned sequence model.
+
 ### A. Prune the prior with an empirical effect estimate (highest priority)
 
 The truth strength of an edge is the total variation distance between the child's outcome distributions under two values of the parent, thresholded at 0.05. The direct estimator is: for every call-graph pair, among requests where both operations were invoked, compare the caller's outcome distribution when the callee failed against when it succeeded, and keep the pair if the difference reaches 0.05. Where support is too thin, keep the prior's call-probability score.
